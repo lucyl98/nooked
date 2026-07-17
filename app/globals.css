@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #f3ecdd;
+  --color-card: #fbf7ee;
+  --color-ink: #2b2b2b;
+  --color-sage: #8fae8b;
+  --color-sky: #6fa8c4;
+  --color-tangerine: #e8935c;
+  --color-coral: #e27d6b;
+
+  --shadow-tack: 4px 5px 0 rgba(43, 43, 43, 0.15);
+  --shadow-tack-lg: 6px 7px 0 rgba(43, 43, 43, 0.18);
+  --radius-frame: 20px;
+}
+
+/* next/font sets these variables on <body>, so they must be inlined into
+   utilities rather than emitted on :root */
+@theme inline {
+  --font-display: var(--font-baloo), "Baloo 2", cursive;
+  --font-pixel: var(--font-silkscreen), "Silkscreen", monospace;
+  --font-body: var(--font-inter), "Inter", sans-serif;
+}
+
+html,
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-inter), "Inter", sans-serif;
+}
+
+html,
+body {
+  /* stop iOS/Android pull-to-refresh and rubber-band bounce from hijacking
+     canvas pan/pinch gestures */
+  overscroll-behavior: none;
+}
+
+/* offsets that respect the notch / home-indicator on mobile */
+.safe-b {
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+}
+.safe-t {
+  top: calc(1rem + env(safe-area-inset-top));
+}
+
+/* ---- Frame system: identical treatment for every canvas item ---- */
+.frame {
+  background: var(--color-card);
+  border: 3px solid var(--color-ink);
+  border-radius: var(--radius-frame);
+  box-shadow: var(--shadow-tack);
+}
+
+.pill {
+  border: 2px solid var(--color-ink);
+  border-radius: 9999px;
+  box-shadow: 3px 4px 0 rgba(43, 43, 43, 0.15);
+}
+
+/* native <input type="color"> restyled as a round chip (opens the OS color
+   picker on tap — works on desktop and iOS/Android) */
+.color-chip {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.color-chip::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.color-chip::-webkit-color-swatch {
+  border: 2px solid var(--color-cream);
+  border-radius: 9999px;
+}
+.color-chip::-moz-color-swatch {
+  border: 2px solid var(--color-cream);
+  border-radius: 9999px;
+}
+
+.btn-pill {
+  border: 2px solid var(--color-ink);
+  border-radius: 9999px;
+  box-shadow: 3px 4px 0 rgba(43, 43, 43, 0.18);
+  font-family: var(--font-baloo), "Baloo 2", cursive;
+  font-weight: 700;
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease;
+  cursor: pointer;
+}
+.btn-pill:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 5px 0 rgba(43, 43, 43, 0.2);
+}
+.btn-pill:active {
+  transform: translate(2px, 3px);
+  box-shadow: 1px 1px 0 rgba(43, 43, 43, 0.18);
+}
+
+.stat-pill {
+  font-family: var(--font-silkscreen), "Silkscreen", monospace;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* dotted "corkboard" texture for the canvas */
+.corkboard {
+  background-color: var(--color-cream);
+  background-image: radial-gradient(rgba(43, 43, 43, 0.09) 1.5px, transparent 1.5px);
+  background-size: 26px 26px;
+}
+
+/* hide scrollbar on the board picker rail */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.cursor-tag {
+  font-family: var(--font-baloo), "Baloo 2", cursive;
+  font-size: 12px;
+  font-weight: 700;
+}
