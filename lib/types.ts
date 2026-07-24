@@ -37,6 +37,7 @@ export type BoardItem = {
   width: number;
   height: number;
   rotation: number;
+  z_order: number;
   created_by: string | null;
   created_at: string;
 };

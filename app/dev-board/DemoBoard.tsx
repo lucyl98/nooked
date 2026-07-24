@@ -5,6 +5,19 @@ import type { BoardItem } from "@/lib/types";
 
 const now = new Date().toISOString();
 
+// a colorful same-origin sample image so image features (eyedropper, palette,
+// duplicate) can be exercised offline on the dev board
+const sampleImage =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'>
+      <rect width='320' height='320' fill='#6FA8C4'/>
+      <rect width='320' height='140' fill='#E27D6B'/>
+      <circle cx='160' cy='170' r='80' fill='#8FAE8B'/>
+      <rect x='0' y='270' width='320' height='50' fill='#E8935C'/>
+    </svg>`
+  );
+
 // a couple of starter items so the board isn't empty
 const items: BoardItem[] = [
   {
@@ -17,6 +30,7 @@ const items: BoardItem[] = [
     width: 210,
     height: 210,
     rotation: -3,
+    z_order: 1,
     created_by: "demo",
     created_at: now,
   },
@@ -30,6 +44,21 @@ const items: BoardItem[] = [
     width: 220,
     height: 120,
     rotation: 3,
+    z_order: 2,
+    created_by: "demo",
+    created_at: now,
+  },
+  {
+    id: "33333333-3333-3333-3333-333333333333",
+    board_id: "demo",
+    type: "image",
+    content: { url: sampleImage, caption: "sample" },
+    position_x: 420,
+    position_y: 170,
+    width: 240,
+    height: 240,
+    rotation: 0,
+    z_order: 3,
     created_by: "demo",
     created_at: now,
   },

@@ -27,10 +27,18 @@ export default function BoardsHome({
 }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const [title, setTitle] = useState("");
 
-  async function createBoard() {
-    const title = window.prompt("Name your new board ✨", "Untitled board");
-    if (!title) return;
+  function openNewBoard() {
+    setTitle("");
+    setNaming(true);
+  }
+
+  async function createBoard(e: React.FormEvent) {
+    e.preventDefault();
+    const name = title.trim();
+    if (!name) return;
     setCreating(true);
     const supabase = createClient();
     // Generate the id client-side and insert WITHOUT .select() — a returning
@@ -41,9 +49,9 @@ export default function BoardsHome({
     const id = crypto.randomUUID();
     const { error } = await supabase
       .from("boards")
-      .insert({ id, title, created_by: userId });
-    setCreating(false);
+      .insert({ id, title: name, created_by: userId });
     if (error) {
+      setCreating(false);
       alert(`Couldn't create the board: ${error.message}`);
       return;
     }
@@ -74,28 +82,30 @@ export default function BoardsHome({
 
         {isGuest && <GuestUpgradePrompt />}
 
-        {/* board picker rail */}
-        <div className="no-scrollbar mb-8 flex items-center gap-3 overflow-x-auto pb-2">
-          {boards.map((b, i) => (
-            <Link
-              key={b.id}
-              href={`/b/${b.id}`}
-              title={b.title}
-              className="pill flex h-14 w-14 shrink-0 items-center justify-center bg-card font-display text-xl font-bold transition-transform hover:-translate-y-1"
-              style={{ backgroundColor: `${ACCENTS[i % ACCENTS.length]}55` }}
+        {/* board picker rail — only when there are boards to pick between; the
+            empty state below has its own single, unambiguous create button */}
+        {boards.length > 0 && (
+          <div className="no-scrollbar mb-8 flex items-center gap-3 overflow-x-auto pb-2">
+            {boards.map((b, i) => (
+              <Link
+                key={b.id}
+                href={`/b/${b.id}`}
+                title={b.title}
+                className="pill flex h-14 w-14 shrink-0 items-center justify-center bg-card font-display text-xl font-bold transition-transform hover:-translate-y-1"
+                style={{ backgroundColor: `${ACCENTS[i % ACCENTS.length]}55` }}
+              >
+                {b.title.trim().charAt(0).toUpperCase() || "?"}
+              </Link>
+            ))}
+            <button
+              onClick={openNewBoard}
+              title="New board"
+              className="pill flex h-14 w-14 shrink-0 items-center justify-center bg-ink font-display text-2xl font-bold text-cream transition-transform hover:-translate-y-1"
             >
-              {b.title.trim().charAt(0).toUpperCase() || "?"}
-            </Link>
-          ))}
-          <button
-            onClick={createBoard}
-            disabled={creating}
-            title="New board"
-            className="pill flex h-14 w-14 shrink-0 items-center justify-center bg-ink font-display text-2xl font-bold text-cream transition-transform hover:-translate-y-1"
-          >
-            +
-          </button>
-        </div>
+              +
+            </button>
+          </div>
+        )}
 
         {/* board grid */}
         {boards.length === 0 ? (
@@ -108,11 +118,10 @@ export default function BoardsHome({
               Make your first board and start tacking things up.
             </p>
             <button
-              onClick={createBoard}
-              disabled={creating}
+              onClick={openNewBoard}
               className="btn-pill bg-coral px-6 py-3 text-white"
             >
-              {creating ? "Creating…" : "+ New board"}
+              + New board
             </button>
           </div>
         ) : (
@@ -163,6 +172,53 @@ export default function BoardsHome({
           </div>
         )}
       </div>
+
+      {/* name-your-board modal */}
+      {naming && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => !creating && setNaming(false)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={createBoard}
+            className="frame w-full max-w-sm rotate-[-1deg] p-6"
+          >
+            <div className="text-center text-3xl">✨</div>
+            <h2 className="mt-1 text-center font-display text-2xl font-bold">
+              Name your board
+            </h2>
+            <p className="mt-1 mb-4 text-center text-sm text-ink/70">
+              Give your new mood board a title.
+            </p>
+            <input
+              autoFocus
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Cozy autumn vibes"
+              maxLength={60}
+              className="pill w-full bg-white px-4 py-2.5 text-center font-display text-lg outline-none focus:border-sky"
+            />
+            <div className="mt-5 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setNaming(false)}
+                disabled={creating}
+                className="btn-pill bg-card px-5 py-2 text-sm disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={creating || !title.trim()}
+                className="btn-pill bg-coral px-6 py-2 text-sm text-white disabled:opacity-50"
+              >
+                {creating ? "Creating…" : "Create board"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </main>
   );
 }

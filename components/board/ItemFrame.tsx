@@ -5,6 +5,7 @@ import type { BoardItem, Comment, ItemContent, Profile, Reaction, Sticker } from
 import { INK, NOTE_COLORS, STICKER_EMOJIS, TEXT_COLORS } from "@/lib/palette";
 import { NOTE_FONTS, noteFontFamily } from "@/lib/fonts";
 import { sampleColorAt } from "@/lib/sampleColor";
+import { extractPalette } from "@/lib/extractPalette";
 import CustomEmojiButton from "./CustomEmojiButton";
 import type { Tool } from "./Toolbar";
 import ReactionPicker from "./ReactionPicker";
@@ -35,14 +36,21 @@ type Props = {
   onMove: (item: BoardItem, commit: boolean, origin?: BoardItem) => void;
   onEditContent: (id: string, content: ItemContent) => void;
   onDelete: (id: string) => void;
+  /** layering: move this item one step forward / backward in the stack */
+  onBringForward: (id: string) => void;
+  onSendBackward: (id: string) => void;
   onToggleReaction: (itemId: string, emoji: string) => void;
   onAddComment: (itemId: string, body: string) => void;
   onOpenPopover: (id: string, kind: "comments" | "reactions") => void;
   onClosePopover: () => void;
   /** eyedropper: a color was sampled from this image item */
   onEyedrop: (hex: string | null, sourceItem: BoardItem) => void;
+  /** extract a dominant-color palette from this image into a swatch */
+  onExtractPalette: (hexes: string[] | null, sourceItem: BoardItem) => void;
   /** remove this photo's background, turning it into a sticker */
   onRemoveBackground: (item: BoardItem) => void;
+  /** clone this item */
+  onDuplicate: (id: string) => void;
 };
 
 export default function ItemFrame({
@@ -60,12 +68,16 @@ export default function ItemFrame({
   onMove,
   onEditContent,
   onDelete,
+  onBringForward,
+  onSendBackward,
   onToggleReaction,
   onAddComment,
   onOpenPopover,
   onClosePopover,
   onEyedrop,
+  onExtractPalette,
   onRemoveBackground,
+  onDuplicate,
 }: Props) {
   const [editingText, setEditingText] = useState(false);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
@@ -193,6 +205,15 @@ export default function ItemFrame({
   }
 
   // ---- content editing ---------------------------------------------------
+
+  // pull the image's dominant colors (uses the displayed <img>, canvas-safe)
+  async function extractPaletteFromImage() {
+    if (item.type !== "image" || !item.content.url) return;
+    const imgEl = rootRef.current?.querySelector("img");
+    if (!imgEl) return;
+    const hexes = await extractPalette(imgEl, item.content.url, 5);
+    onExtractPalette(hexes, item);
+  }
 
   function editCaption() {
     const caption = window.prompt(
@@ -414,12 +435,23 @@ export default function ItemFrame({
           className="pill absolute -top-13 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 bg-ink p-1"
           onPointerDown={(e) => e.stopPropagation()}
         >
+          <ControlButton title="Duplicate (⌘D)" onClick={() => onDuplicate(item.id)}>
+            <span className="text-base text-cream">⧉</span>
+          </ControlButton>
           <ControlButton title="Caption" onClick={editCaption}>
             🏷️
           </ControlButton>
           <ControlButton title="Sticker" onClick={() => setShowStickerPicker((v) => !v)}>
             ✨
           </ControlButton>
+          {item.type === "image" && !item.content.sticker && (
+            <ControlButton
+              title="Extract color palette"
+              onClick={extractPaletteFromImage}
+            >
+              🌈
+            </ControlButton>
+          )}
           {item.type === "image" && !item.content.sticker && (
             <ControlButton
               title="Remove background (make sticker)"
@@ -486,6 +518,20 @@ export default function ItemFrame({
               )}
             </>
           )}
+
+          {/* layering */}
+          <ControlButton
+            title="Send backward"
+            onClick={() => onSendBackward(item.id)}
+          >
+            <span className="text-cream">⤓</span>
+          </ControlButton>
+          <ControlButton
+            title="Bring forward"
+            onClick={() => onBringForward(item.id)}
+          >
+            <span className="text-cream">⤒</span>
+          </ControlButton>
 
           <ControlButton title="Delete" onClick={() => onDelete(item.id)}>
             🗑️

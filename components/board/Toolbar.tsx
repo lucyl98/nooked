@@ -14,7 +14,7 @@ const TOOLS: { id: Tool; icon: string; label: string }[] = [
   { id: "photo", icon: "📷", label: "Add photo" },
   { id: "note", icon: "📝", label: "Add note" },
   { id: "swatch", icon: "🎨", label: "Add color swatch" },
-  { id: "eyedropper", icon: "💧", label: "Pick color from a photo" },
+  { id: "eyedropper", icon: "🖍️", label: "Grab a color from a photo" },
   { id: "comment", icon: "💬", label: "Comment mode" },
   { id: "react", icon: "😍", label: "Reaction mode" },
 ];

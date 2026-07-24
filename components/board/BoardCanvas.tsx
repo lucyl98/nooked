@@ -59,7 +59,7 @@ export default function BoardCanvas({
   );
   const [zOrder, setZOrder] = useState<string[]>(() =>
     [...initialItems]
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .sort((a, b) => a.z_order - b.z_order)
       .map((i) => i.id)
   );
   const [reactions, setReactions] = useState<Reaction[]>(initialReactions);
@@ -383,12 +383,63 @@ export default function BoardCanvas({
     }
   }
 
-  const bringToFront = useCallback((id: string) => {
-    setZOrder((prev) =>
-      prev[prev.length - 1] === id
-        ? prev
-        : [...prev.filter((x) => x !== id), id]
-    );
+  // layering: swap the item one step up/down the stack, persist to database
+  const bringForward = useCallback((id: string) => {
+    setZOrder((prev) => {
+      const i = prev.indexOf(id);
+      if (i < 0 || i === prev.length - 1) return prev;
+      const next = [...prev];
+      [next[i], next[i + 1]] = [next[i + 1], next[i]];
+      // update z_order on both items and persist
+      setItems((items) => {
+        const id1 = next[i];
+        const id2 = next[i + 1];
+        const item1 = items[id1];
+        const item2 = items[id2];
+        if (item1 && item2) {
+          const updated1 = { ...item1, z_order: i + 1 };
+          const updated2 = { ...item2, z_order: i };
+          persistItem(updated1);
+          persistItem(updated2);
+          return {
+            ...items,
+            [id1]: updated1,
+            [id2]: updated2,
+          };
+        }
+        return items;
+      });
+      return next;
+    });
+  }, []);
+
+  const sendBackward = useCallback((id: string) => {
+    setZOrder((prev) => {
+      const i = prev.indexOf(id);
+      if (i <= 0) return prev;
+      const next = [...prev];
+      [next[i - 1], next[i]] = [next[i], next[i - 1]];
+      // update z_order on both items and persist
+      setItems((items) => {
+        const id1 = next[i - 1];
+        const id2 = next[i];
+        const item1 = items[id1];
+        const item2 = items[id2];
+        if (item1 && item2) {
+          const updated1 = { ...item1, z_order: i };
+          const updated2 = { ...item2, z_order: i - 1 };
+          persistItem(updated1);
+          persistItem(updated2);
+          return {
+            ...items,
+            [id1]: updated1,
+            [id2]: updated2,
+          };
+        }
+        return items;
+      });
+      return next;
+    });
   }, []);
 
   // ---- low-level ops (local state + broadcast + persist, NO history) --------
@@ -460,6 +511,9 @@ export default function BoardCanvas({
   const redoRef = useRef(redo);
   undoRef.current = undo;
   redoRef.current = redo;
+  // keep duplicate reachable from the mount-once key handler with fresh `items`
+  const duplicateRef = useRef(duplicateItem);
+  duplicateRef.current = duplicateItem;
 
   function createItem(
     type: ItemType,
@@ -468,6 +522,7 @@ export default function BoardCanvas({
     width: number,
     height: number
   ) {
+    const maxZ = Math.max(0, ...Object.values(items).map((i) => i.z_order));
     const item: BoardItem = {
       id: crypto.randomUUID(),
       board_id: board.id,
@@ -478,6 +533,7 @@ export default function BoardCanvas({
       width,
       height,
       rotation: 0,
+      z_order: maxZ + 1,
       created_by: me.id,
       created_at: new Date().toISOString(),
     };
@@ -515,6 +571,47 @@ export default function BoardCanvas({
     );
     setPickHint(`Grabbed ${hex} 🎨`);
     setTimeout(() => setPickHint(null), 1800);
+  }
+
+  // palette extraction: turn a photo's dominant colors into a swatch below it
+  function handleExtractPalette(hexes: string[] | null, source: BoardItem) {
+    if (!hexes || hexes.length === 0) {
+      setPickHint("Couldn't read that image's colors 😖");
+      setTimeout(() => setPickHint(null), 2400);
+      return;
+    }
+    createItem(
+      "swatch",
+      { colors: hexes, caption: "palette" },
+      {
+        x: source.position_x + source.width / 2,
+        y: source.position_y + source.height + 80,
+      },
+      Math.max(220, hexes.length * 52),
+      120
+    );
+    setPickHint(`Pulled a ${hexes.length}-color palette 🎨`);
+    setTimeout(() => setPickHint(null), 1800);
+  }
+
+  // duplicate: clone an item slightly offset, on top, as a fresh undoable item
+  function duplicateItem(id: string) {
+    const item = items[id];
+    if (!item) return;
+    const maxZ = Math.max(0, ...Object.values(items).map((i) => i.z_order));
+    const copy: BoardItem = {
+      ...item,
+      id: crypto.randomUUID(),
+      content: structuredClone(item.content),
+      position_x: item.position_x + 24,
+      position_y: item.position_y + 24,
+      z_order: maxZ + 1,
+      created_by: me.id,
+      created_at: new Date().toISOString(),
+    };
+    applyPut(copy);
+    setSelectedId(copy.id);
+    pushHistory({ kind: "create", item: copy });
   }
 
   function addSwatch(at: { x: number; y: number }) {
@@ -683,6 +780,11 @@ export default function BoardCanvas({
       if ((e.key === "Delete" || e.key === "Backspace") && selectedId) {
         handleDelete(selectedId);
       }
+      // duplicate the selected item (⌘/Ctrl-D)
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selectedId) {
+        e.preventDefault();
+        duplicateRef.current(selectedId);
+      }
       // undo / redo (refs keep these current without re-subscribing)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -701,6 +803,18 @@ export default function BoardCanvas({
 
   // ---- render -----------------------------------------------------------------
   const itemList = zOrder.map((id) => items[id]).filter(Boolean);
+
+  // contextual hint for the armed tool — discoverable on touch, where the
+  // toolbar's hover tooltips and the desktop hover-cursor never appear
+  const TOOL_HINTS: Partial<Record<Tool, string>> = {
+    note: "Tap anywhere to drop your note 📝",
+    swatch: "Tap anywhere to drop a swatch 🎨",
+    photo: "Tap anywhere to add a photo 📷",
+    eyedropper: "Tap a photo to grab its color 🖍️",
+    comment: "Tap an item to leave a comment 💬",
+    react: "Tap an item to react 😍",
+  };
+  const toolHint = TOOL_HINTS[tool];
 
   return (
     <main
@@ -742,22 +856,20 @@ export default function BoardCanvas({
             comments={comments.filter((c) => c.item_id === item.id)}
             profiles={profilesById}
             myUserId={me.id}
-            onSelect={(id) => {
-              setSelectedId(id);
-              bringToFront(id);
-            }}
+            onSelect={(id) => setSelectedId(id)}
             onMove={handleMove}
             onEditContent={handleEditContent}
             onDelete={handleDelete}
+            onBringForward={bringForward}
+            onSendBackward={sendBackward}
             onToggleReaction={toggleReaction}
             onAddComment={addComment}
-            onOpenPopover={(id, kind) => {
-              setPopover({ id, kind });
-              bringToFront(id);
-            }}
+            onOpenPopover={(id, kind) => setPopover({ id, kind })}
             onClosePopover={() => setPopover(null)}
             onEyedrop={handleEyedrop}
+            onExtractPalette={handleExtractPalette}
             onRemoveBackground={handleRemoveBackground}
+            onDuplicate={duplicateItem}
           />
         ))}
         <CursorLayer cursors={cursors} scale={view.scale} />
@@ -771,6 +883,16 @@ export default function BoardCanvas({
         itemCount={itemList.length}
       />
       <Toolbar tool={tool} onSelect={setTool} />
+
+      {/* contextual tool hint — tells (touch) users to tap the canvas/an item
+          to place or act, since there's no hover cursor on a phone */}
+      {toolHint && (
+        <div className="pointer-events-none absolute left-1/2 top-[calc(4.75rem+env(safe-area-inset-top))] z-40 flex -translate-x-1/2 items-center gap-2">
+          <div className="pill bg-ink px-4 py-2 font-display text-sm font-bold text-cream shadow-tack-lg">
+            {toolHint}
+          </div>
+        </div>
+      )}
 
       {/* undo / redo — raised clear of the centered toolbar on mobile,
           dropped to the corner on wider screens */}
